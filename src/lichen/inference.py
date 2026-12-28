@@ -33,8 +33,8 @@ class Heavy2Light:
         self.aligner = PairwiseAligner()
         blosum62 = load("BLOSUM62")
         self.aligner.substitution_matrix = blosum62
-        self.aligner.end_open_gap_score = -15 # Strong penalty for opening gaps at ends
-        self.aligner.end_extend_gap_score = -5 # Strong penalty for extending gaps at ends
+        self.aligner.open_end_gap_score = -15
+        self.aligner.extend_end_gap_score = -5
 
     def _greedy_decode(self, src_, src_mask_, max_len, start_symbol, end_symbol, light_seed, light_cdr, light_cdr_scheme):
         src_ = [src.to(self.device) for src in src_]
@@ -283,21 +283,44 @@ class Heavy2Light:
             return False
 
     def _top_p_sampling(self, logits):
-        """Sample from top p based on cumulative probabilities of classes"""
-        sorted_logits, sorted_indices = torch.sort(logits, descending=True)
-        cumulative_probs = torch.cumsum(torch.nn.functional.softmax(sorted_logits / self.temperature, dim=-1), dim=-1)
-        
-        # Remove tokens with cumulative probability above the threshold
+        """Sample from the top-p distribution and return the original token ID."""
+
+        # Sort logits from highest to lowest
+        sorted_logits, sorted_indices = torch.sort(
+            logits, descending=True, dim=-1
+        )
+
+        # Calculate cumulative probabilities
+        sorted_probs = F.softmax(
+            sorted_logits / self.temperature, dim=-1
+        )
+        cumulative_probs = torch.cumsum(sorted_probs, dim=-1)
+
+        # Identify tokens outside the top-p probability range
         sorted_indices_to_remove = cumulative_probs > self.top_p
-        sorted_indices_to_remove[:, 1:] = sorted_indices_to_remove[:, :-1].clone()
-        sorted_indices_to_remove[:, 0] = 0
-        
-        indices_to_remove = sorted_indices[sorted_indices_to_remove]
-        # Sort indices_to_remove in ascending order
-        sorted_indices_to_remove = torch.sort(indices_to_remove).values
-        # Apply the mask to sorted_logits
-        sorted_logits[:, sorted_indices_to_remove] = float('-inf')
-        sampled_token = torch.multinomial(torch.nn.functional.softmax(sorted_logits / self.temperature, dim=-1), 1)
+
+        # Keep the first token that crosses the threshold
+        sorted_indices_to_remove[..., 1:] = (
+            sorted_indices_to_remove[..., :-1].clone()
+        )
+        sorted_indices_to_remove[..., 0] = False
+
+        # Remove tokens using their sorted positions
+        sorted_logits = sorted_logits.masked_fill(
+            sorted_indices_to_remove, float('-inf')
+        )
+
+        # Sample from the filtered distribution
+        filtered_probs = F.softmax(
+            sorted_logits / self.temperature, dim=-1
+        )
+        sampled_sorted_idx = torch.multinomial(filtered_probs, 1)
+
+        # Convert sorted position to original vocabulary token ID
+        sampled_token = sorted_indices.gather(
+            -1, sampled_sorted_idx
+        )
+
         return sampled_token
     
     def _generate_square_subsequent_mask(self, sz):

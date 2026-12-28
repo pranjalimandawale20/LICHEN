@@ -191,8 +191,8 @@ LIST_LIABILITIES = ["N-linked glycosylation (NXS/T X not P),fv,N[^P][ST]",
 IMGT_LVERNIERS =[4, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 41, 42, 52, 53, 55, 84, 94, 118]
 IMGT_CDR1 = list(range(27, 38+1))
 IMGT_CDR2 = list(range(56, 65+1))
-IMGT_CDR2 = list(range(105, 117+1))
-IMGT_CDRs = [IMGT_CDR1, IMGT_CDR2, IMGT_CDR2]
+IMGT_CDR3 = list(range(105, 117+1))
+IMGT_CDRs = [IMGT_CDR1, IMGT_CDR2, IMGT_CDR3]
 
 class FILTERING():
     """Initialise FILTERING"""

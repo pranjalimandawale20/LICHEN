@@ -59,8 +59,18 @@ class LICHEN():
         # Check input formats
         if isinstance(input, str):
             input = [input]
+        elif not isinstance(input, list):
+            raise TypeError("Heavy sequence input must be a string or a list of strings.")
+
+        if not input:
+            raise ValueError("At least one heavy sequence must be provided.")
+
         for heavy_seq in input:
-            if len(heavy_seq)>0 and len(heavy_seq)<80:
+            if not isinstance(heavy_seq, str):
+                raise TypeError("Every heavy sequence must be a string.")
+            if not heavy_seq.strip():
+                raise ValueError("Heavy sequence cannot be empty.")
+            if len(heavy_seq) < 80:
                 raise SyntaxError("Incomplete heavy sequence provided")
         if germline_seed is None:
             germline_seed = [None]
